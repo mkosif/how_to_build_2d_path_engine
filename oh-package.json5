@@ -1,0 +1,6 @@
+{
+  "modelVersion": "6.0.1",
+  "description": "A HarmonyOS wearable codelab for building a 2D path engine.",
+  "dependencies": {},
+  "devDependencies": {}
+}
