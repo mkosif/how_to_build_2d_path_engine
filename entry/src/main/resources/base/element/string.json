@@ -2,7 +2,7 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "module description"
+      "value": "Entry module for the 2D path engine codelab."
     },
     {
       "name": "EntryAbility_desc",
