@@ -2,11 +2,14 @@ import { drawing, common2D } from '@kit.ArkGraphics2D';
 import { image } from '@kit.ImageKit';
 import { RenderNode, DrawContext } from '@kit.ArkUI';
 import {
+  ANCHOR_HIT_RADIUS_VP,
   ANCHOR_VISUAL_RADIUS_VP,
+  AnchorPoint,
   CANVAS_VP,
   CONTROL_POINT_RADIUS_VP,
   HEAD_CURSOR_RADIUS_VP
 } from '../constants/PathLabConfig';
+import { LessonStep } from '../model/LessonStep';
 import { PathLabState } from '../model/PathLabState';
 import { PathCache } from '../utils/PathCache';
 import { RenderCache } from './RenderCache';
@@ -17,6 +20,8 @@ export class PathLabRenderNode extends RenderNode {
   private readonly pathCache: PathCache;
   private readonly renderCache: RenderCache = new RenderCache();
   private traceBitmap: image.PixelMap | null = null;
+  private latticeBitmap: image.PixelMap | null = null;
+  private latticeInstance: drawing.Lattice | null = null;
 
   constructor(state: PathLabState, densityPx: number, pathCache: PathCache) {
     super();
@@ -30,6 +35,12 @@ export class PathLabRenderNode extends RenderNode {
     this.invalidate();
   }
 
+  setLatticeResources(bitmap: image.PixelMap | null, lattice: drawing.Lattice | null): void {
+    this.latticeBitmap = bitmap;
+    this.latticeInstance = lattice;
+    this.invalidate();
+  }
+
   draw(context: DrawContext): void {
     const canvas: drawing.Canvas = context.canvas;
     const state: PathLabState = this.state;
@@ -37,27 +48,66 @@ export class PathLabRenderNode extends RenderNode {
 
     canvas.save();
     canvas.scale(this.densityPx, this.densityPx);
-    this.drawTraceBackground(canvas, state);
+
+    this.drawStepBackground(canvas, state);
     canvas.concatMatrix(this.renderCache.getRotation(state.rotationDeg, pivot));
 
     const editablePath: drawing.Path = this.pathCache.getPath(state.anchors);
 
-    if (state.regionClipOn) {
+    if (state.lessonStep === LessonStep.REGION) {
       this.applyRegionTintAndClip(canvas, editablePath, state.anchors);
     }
 
     this.drawEditableStroke(canvas, editablePath, state);
     this.drawIteratorOverlay(canvas, editablePath);
+
+    if (state.lessonStep === LessonStep.RECT_UTILS) {
+      this.drawHitRects(canvas, state);
+    }
+
     this.drawHeadCursor(canvas, editablePath, state.headPhasePx);
     canvas.restore();
   }
 
-  private drawTraceBackground(canvas: drawing.Canvas, state: PathLabState): void {
-    if (!state.traceOn || this.traceBitmap === null) {
+  private drawStepBackground(canvas: drawing.Canvas, state: PathLabState): void {
+    if (state.lessonStep === LessonStep.LATTICE) {
+      this.drawLatticeBackground(canvas);
+      return;
+    }
+    if (state.lessonStep === LessonStep.SAMPLING) {
+      this.drawSamplingComparison(canvas);
+    }
+  }
+
+  private drawLatticeBackground(canvas: drawing.Canvas): void {
+    if (this.latticeBitmap === null || this.latticeInstance === null) {
       return;
     }
     const dst: common2D.Rect = { left: 0, top: 0, right: CANVAS_VP, bottom: CANVAS_VP };
-    canvas.drawImageRect(this.traceBitmap, dst, this.renderCache.sampling);
+    canvas.drawImageLattice(
+      this.latticeBitmap,
+      this.latticeInstance,
+      dst,
+      drawing.FilterMode.FILTER_MODE_NEAREST
+    );
+  }
+
+  private drawSamplingComparison(canvas: drawing.Canvas): void {
+    if (this.traceBitmap === null) {
+      return;
+    }
+    const half: number = CANVAS_VP / 2;
+    const fullDst: common2D.Rect = { left: 0, top: 0, right: CANVAS_VP, bottom: CANVAS_VP };
+
+    canvas.save();
+    canvas.clipRect({ left: 0, top: 0, right: half, bottom: CANVAS_VP });
+    canvas.drawImageRect(this.traceBitmap, fullDst, this.renderCache.nearestSampling);
+    canvas.restore();
+
+    canvas.save();
+    canvas.clipRect({ left: half, top: 0, right: CANVAS_VP, bottom: CANVAS_VP });
+    canvas.drawImageRect(this.traceBitmap, fullDst, this.renderCache.linearSampling);
+    canvas.restore();
   }
 
   private applyRegionTintAndClip(
@@ -139,6 +189,30 @@ export class PathLabRenderNode extends RenderNode {
     canvas.attachBrush(brush);
     canvas.drawCircle(point.x, point.y, radius);
     canvas.detachBrush();
+  }
+
+  private drawHitRects(canvas: drawing.Canvas, state: PathLabState): void {
+    const anchors: AnchorPoint[] = state.anchors;
+    const r: number = ANCHOR_HIT_RADIUS_VP;
+    const draggingIndex: number = state.draggingIndex;
+    const strokePen: drawing.Pen = this.renderCache.hitRectStrokePen;
+    const fillBrush: drawing.Brush = this.renderCache.hitRectFillBrush;
+    for (let i = 0; i < anchors.length; i++) {
+      const rect: common2D.Rect = {
+        left: anchors[i].x - r,
+        top: anchors[i].y - r,
+        right: anchors[i].x + r,
+        bottom: anchors[i].y + r
+      };
+      if (i === draggingIndex) {
+        canvas.attachBrush(fillBrush);
+        canvas.drawRect(rect);
+        canvas.detachBrush();
+      }
+      canvas.attachPen(strokePen);
+      canvas.drawRect(rect);
+      canvas.detachPen();
+    }
   }
 
   private drawHeadCursor(canvas: drawing.Canvas, path: drawing.Path, phase: number): void {

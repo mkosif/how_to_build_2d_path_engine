@@ -14,6 +14,10 @@ import {
   inverseMapPoint
 } from '../services/MatrixController';
 import { PathCache } from '../utils/PathCache';
+import {
+  createLatticeFrameBitmap,
+  createLatticeFrameLattice
+} from '../utils/LatticeFrame';
 import { createTraceBitmap } from '../utils/TraceBitmap';
 
 const NANOS_PER_SECOND: number = 1_000_000_000;
@@ -23,6 +27,8 @@ class PathLabNodeController extends NodeController {
   private readonly densityPx: number;
   private readonly cache: PathCache;
   private readonly traceBitmap: image.PixelMap;
+  private readonly latticeBitmap: image.PixelMap;
+  private readonly latticeInstance: drawing.Lattice;
   private rootNode: FrameNode | null = null;
   private renderNode: PathLabRenderNode | null = null;
 
@@ -30,13 +36,17 @@ class PathLabNodeController extends NodeController {
     state: PathLabState,
     densityPx: number,
     cache: PathCache,
-    traceBitmap: image.PixelMap
+    traceBitmap: image.PixelMap,
+    latticeBitmap: image.PixelMap,
+    latticeInstance: drawing.Lattice
   ) {
     super();
     this.state = state;
     this.densityPx = densityPx;
     this.cache = cache;
     this.traceBitmap = traceBitmap;
+    this.latticeBitmap = latticeBitmap;
+    this.latticeInstance = latticeInstance;
   }
 
   makeNode(uiContext: UIContext): FrameNode | null {
@@ -53,6 +63,7 @@ class PathLabNodeController extends NodeController {
     );
     drawingNode.frame = { x: 0, y: 0, width: CANVAS_VP, height: CANVAS_VP };
     drawingNode.setTraceBitmap(this.traceBitmap);
+    drawingNode.setLatticeResources(this.latticeBitmap, this.latticeInstance);
     renderRoot.appendChild(drawingNode);
     this.renderNode = drawingNode;
     this.rootNode = node;
@@ -73,6 +84,7 @@ export struct PathLabCanvas {
   private cache: PathCache = new PathCache();
   private sync: displaySync.DisplaySync | null = null;
   private traceBitmap: image.PixelMap | null = null;
+  private latticeBitmap: image.PixelMap | null = null;
   private lastFrameNs: number = 0;
   private densityPx: number = 1;
   private readonly onFrameBound: (info: displaySync.IntervalInfo) => void =
@@ -82,15 +94,25 @@ export struct PathLabCanvas {
 
   aboutToAppear(): void {
     this.densityPx = this.getUIContext().vp2px(1);
-    const bitmap: image.PixelMap = createTraceBitmap();
-    this.traceBitmap = bitmap;
-    this.controller = new PathLabNodeController(this.state, this.densityPx, this.cache, bitmap);
+    const trace: image.PixelMap = createTraceBitmap();
+    const lattice: image.PixelMap = createLatticeFrameBitmap();
+    const latticeInstance: drawing.Lattice = createLatticeFrameLattice();
+    this.traceBitmap = trace;
+    this.latticeBitmap = lattice;
+    this.controller = new PathLabNodeController(
+      this.state,
+      this.densityPx,
+      this.cache,
+      trace,
+      lattice,
+      latticeInstance
+    );
     this.startFrameLoop();
   }
 
   aboutToDisappear(): void {
     this.stopFrameLoop();
-    this.releaseTraceBitmap();
+    this.releaseBitmaps();
   }
 
   build(): void {
@@ -137,12 +159,15 @@ export struct PathLabCanvas {
     this.lastFrameNs = 0;
   }
 
-  private releaseTraceBitmap(): void {
-    if (this.traceBitmap === null) {
-      return;
+  private releaseBitmaps(): void {
+    if (this.traceBitmap !== null) {
+      this.traceBitmap.release();
+      this.traceBitmap = null;
     }
-    this.traceBitmap.release();
-    this.traceBitmap = null;
+    if (this.latticeBitmap !== null) {
+      this.latticeBitmap.release();
+      this.latticeBitmap = null;
+    }
   }
 
   private onFrame(info: displaySync.IntervalInfo): void {

@@ -15,7 +15,14 @@ import {
   SKETCH_DEV_MAX_PX,
   SKETCH_DEV_MIN_PX
 } from '../constants/PathLabConfig';
-import { ControlMode, EffectMode } from '../model/EffectMode';
+import { EffectMode } from '../model/EffectMode';
+import {
+  describeStep,
+  LessonStep,
+  LESSON_STEP_COUNT,
+  nextStep,
+  prevStep
+} from '../model/LessonStep';
 import { PathLabState } from '../model/PathLabState';
 
 interface EffectChip {
@@ -35,18 +42,47 @@ export struct ControlPanel {
   @ObjectLink state: PathLabState;
 
   build(): void {
-    Column({ space: 3 }) {
-      this.buildChipRow();
-      this.buildToggleRow();
+    Column({ space: 4 }) {
+      this.buildStepRow();
+      if (this.state.lessonStep === LessonStep.PATH_EFFECT) {
+        this.buildEffectChipRow();
+      }
     }
-    .width(180)
+    .width(this.state.lessonStep === LessonStep.PATH_EFFECT ? 190 : 132)
     .padding({ left: 6, right: 6, top: 4, bottom: 4 })
-    .backgroundColor('#CC0A0A0F')
-    .borderRadius(14)
+    .backgroundColor('#B80A0A0F')
+    .borderRadius(12)
   }
 
   @Builder
-  buildChipRow(): void {
+  buildStepRow(): void {
+    Row() {
+      Text('<')
+        .fontSize(12)
+        .fontColor('#FFE066')
+        .padding({ left: 6, right: 6 })
+        .onClick((): void => {
+          this.state.lessonStep = prevStep(this.state.lessonStep);
+        })
+      Text(this.buildStepTitle())
+        .fontSize(10)
+        .fontColor('#FFFFFF')
+        .layoutWeight(1)
+        .textAlign(TextAlign.Center)
+      Text('>')
+        .fontSize(12)
+        .fontColor('#FFE066')
+        .padding({ left: 6, right: 6 })
+        .onClick((): void => {
+          this.state.lessonStep = nextStep(this.state.lessonStep);
+        })
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  buildEffectChipRow(): void {
     Row({ space: 3 }) {
       ForEach(EFFECT_CHIPS, (chip: EffectChip): void => {
         Text(chip.label)
@@ -57,7 +93,6 @@ export struct ControlPanel {
           .padding({ left: 5, right: 5, top: 2, bottom: 2 })
           .onClick((): void => {
             this.state.activeEffect = chip.id;
-            this.state.controlMode = ControlMode.EFFECT_PARAM;
           })
       }, (chip: EffectChip): string => `chip_${chip.id}`)
     }
@@ -65,44 +100,10 @@ export struct ControlPanel {
     .width('100%')
   }
 
-  @Builder
-  buildToggleRow(): void {
-    Row({ space: 4 }) {
-      this.buildToggleChip('Rotate', (): void => {
-        this.state.controlMode = this.state.controlMode === ControlMode.ROTATION
-          ? ControlMode.EFFECT_PARAM
-          : ControlMode.ROTATION;
-      });
-      this.buildToggleChip('Trace', (): void => {
-        this.state.traceOn = !this.state.traceOn;
-      });
-      this.buildToggleChip('Clip', (): void => {
-        this.state.regionClipOn = !this.state.regionClipOn;
-      });
-    }
-    .justifyContent(FlexAlign.Center)
-    .width('100%')
-  }
-
-  @Builder
-  buildToggleChip(label: string, action: () => void): void {
-    Text(label)
-      .fontSize(9)
-      .fontColor(this.isToggleOn(label) ? '#0A0A0F' : '#FFFFFF')
-      .backgroundColor(this.isToggleOn(label) ? '#38B6FF' : '#1A1A22')
-      .borderRadius(8)
-      .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-      .onClick(action)
-  }
-
-  private isToggleOn(label: string): boolean {
-    if (label === 'Rotate') {
-      return this.state.controlMode === ControlMode.ROTATION;
-    }
-    if (label === 'Trace') {
-      return this.state.traceOn;
-    }
-    return this.state.regionClipOn;
+  private buildStepTitle(): string {
+    const title: string = describeStep(this.state.lessonStep).title;
+    const position: number = this.state.lessonStep + 1;
+    return `${title}  ${position}/${LESSON_STEP_COUNT}`;
   }
 }
 
@@ -151,8 +152,11 @@ export struct PathLabArcSlider {
   }
 
   private applyScrub(value: number): void {
-    if (this.state.controlMode === ControlMode.ROTATION) {
+    if (this.state.lessonStep === LessonStep.MATRIX) {
       this.state.rotationDeg = value;
+      return;
+    }
+    if (this.state.lessonStep !== LessonStep.PATH_EFFECT) {
       return;
     }
     if (this.state.activeEffect === EffectMode.DASH) {
@@ -167,7 +171,7 @@ export struct PathLabArcSlider {
   }
 
   private readActiveValue(): number {
-    if (this.state.controlMode === ControlMode.ROTATION) {
+    if (this.state.lessonStep === LessonStep.MATRIX) {
       return this.state.rotationDeg;
     }
     if (this.state.activeEffect === EffectMode.DASH) {
@@ -180,7 +184,7 @@ export struct PathLabArcSlider {
   }
 
   private readActiveMin(): number {
-    if (this.state.controlMode === ControlMode.ROTATION) {
+    if (this.state.lessonStep === LessonStep.MATRIX) {
       return ROTATION_MIN_DEG;
     }
     if (this.state.activeEffect === EffectMode.DASH) {
@@ -193,7 +197,7 @@ export struct PathLabArcSlider {
   }
 
   private readActiveMax(): number {
-    if (this.state.controlMode === ControlMode.ROTATION) {
+    if (this.state.lessonStep === LessonStep.MATRIX) {
       return ROTATION_MAX_DEG;
     }
     if (this.state.activeEffect === EffectMode.DASH) {

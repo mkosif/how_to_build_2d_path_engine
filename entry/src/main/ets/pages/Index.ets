@@ -1,6 +1,7 @@
 import { ControlPanel, PathLabArcSlider } from '../components/ControlPanel';
 import { PathLabCanvas } from '../components/PathLabCanvas';
 import { CANVAS_VP, COLOR_BG_ARGB } from '../constants/PathLabConfig';
+import { stepUsesArcSlider } from '../model/LessonStep';
 import { PathLabState } from '../model/PathLabState';
 
 @Entry
@@ -12,14 +13,23 @@ struct Index {
   build(): void {
     Navigation(this.pathStack) {
       Stack() {
-        PathLabArcSlider({ state: this.state })
-
         PathLabCanvas({ state: this.state })
           .width(CANVAS_VP)
           .height(CANVAS_VP)
 
-        ControlPanel({ state: this.state })
-          .margin({ bottom: 18 })
+        if (stepUsesArcSlider(this.state.lessonStep)) {
+          PathLabArcSlider({ state: this.state })
+        }
+
+        Column() {
+          ControlPanel({ state: this.state })
+            .margin({ bottom: 18 })
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.End)
+        .alignItems(HorizontalAlign.Center)
+        .hitTestBehavior(HitTestMode.Transparent)
       }
       .width('100%')
       .height('100%')

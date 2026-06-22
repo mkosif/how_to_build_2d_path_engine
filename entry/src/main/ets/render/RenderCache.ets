@@ -4,8 +4,11 @@ import {
   COLOR_ANCHOR_ARGB,
   COLOR_CONTROL_ARGB,
   COLOR_HEAD_ARGB,
+  COLOR_HIT_RECT_FILL_ARGB,
+  COLOR_HIT_RECT_STROKE_ARGB,
   COLOR_PATH_ARGB,
   COLOR_REGION_TINT_ARGB,
+  HIT_RECT_STROKE_WIDTH_VP,
   STROKE_WIDTH_VP
 } from '../constants/PathLabConfig';
 import { EffectMode } from '../model/EffectMode';
@@ -21,12 +24,17 @@ import {
 } from '../services/RegionHelper';
 
 export class RenderCache {
-  readonly sampling: drawing.SamplingOptions =
+  readonly linearSampling: drawing.SamplingOptions =
     new drawing.SamplingOptions(drawing.FilterMode.FILTER_MODE_LINEAR);
+  readonly nearestSampling: drawing.SamplingOptions =
+    new drawing.SamplingOptions(drawing.FilterMode.FILTER_MODE_NEAREST);
   readonly anchorBrush: drawing.Brush = makeFillBrush(COLOR_ANCHOR_ARGB);
   readonly controlBrush: drawing.Brush = makeFillBrush(COLOR_CONTROL_ARGB);
   readonly headBrush: drawing.Brush = makeFillBrush(COLOR_HEAD_ARGB);
   readonly tintBrush: drawing.Brush = makeFillBrush(COLOR_REGION_TINT_ARGB);
+  readonly hitRectStrokePen: drawing.Pen =
+    makeStrokePen(COLOR_HIT_RECT_STROKE_ARGB, HIT_RECT_STROKE_WIDTH_VP, null);
+  readonly hitRectFillBrush: drawing.Brush = makeFillBrush(COLOR_HIT_RECT_FILL_ARGB);
   readonly iteratorBuffer: common2D.Point[] = [
     { x: 0, y: 0 },
     { x: 0, y: 0 },

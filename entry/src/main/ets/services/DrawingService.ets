@@ -13,9 +13,6 @@ export function buildPathEffect(
   cornerRadiusPx: number,
   sketchDevPx: number
 ): drawing.PathEffect | null {
-  if (mode === EffectMode.NONE) {
-    return null;
-  }
   if (mode === EffectMode.DASH) {
     return makeDash(dashLengthPx);
   }

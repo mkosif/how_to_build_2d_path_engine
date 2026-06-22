@@ -1,18 +1,17 @@
 import { AnchorPoint, CANVAS_VP, DEFAULT_ANCHORS } from '../constants/PathLabConfig';
-import { ControlMode, EffectMode } from './EffectMode';
+import { EffectMode } from './EffectMode';
+import { LessonStep } from './LessonStep';
 
 @Observed
 export class PathLabState {
   anchors: AnchorPoint[];
   activeEffect: EffectMode;
-  controlMode: ControlMode;
+  lessonStep: LessonStep;
   dashLengthPx: number;
   cornerRadiusPx: number;
   sketchDevPx: number;
   rotationDeg: number;
   headPhasePx: number;
-  traceOn: boolean;
-  regionClipOn: boolean;
   draggingIndex: number;
 
   constructor() {
@@ -21,14 +20,12 @@ export class PathLabState {
       return cloned;
     });
     this.activeEffect = EffectMode.DASH;
-    this.controlMode = ControlMode.EFFECT_PARAM;
+    this.lessonStep = LessonStep.PATH_EFFECT;
     this.dashLengthPx = 18;
     this.cornerRadiusPx = 18;
     this.sketchDevPx = 3;
     this.rotationDeg = 0;
     this.headPhasePx = 0;
-    this.traceOn = false;
-    this.regionClipOn = false;
     this.draggingIndex = -1;
   }
 
